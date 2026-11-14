@@ -8,7 +8,7 @@ import re
 from ..sources.base import Body
 from .html_text import split_text
 
-ZERO_WIDTH = re.compile("[​-‏‪-‮⁠-⁤﻿]")
+ZERO_WIDTH = re.compile("[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")  # written as escapes so the source holds no invisible characters
 BASE64_RUN = re.compile(r"[A-Za-z0-9+/]{80,}={0,2}")
 
 INSTRUCTION = re.compile(

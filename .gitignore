@@ -30,3 +30,6 @@ frontend/dist/
 
 # Demo-mode data (python -m jobtrail --demo)
 backend/data-demo/
+
+# Screen recordings of the demo (large; shared outside the repo)
+*.mp4
