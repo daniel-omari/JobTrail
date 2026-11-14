@@ -1,8 +1,26 @@
 # JobTrail
 
-**A local-first job application tracker that reads only your hiring emails, logs every application automatically, and exports your weekly job search for the Universal Credit journal. It shows you exactly what it touched, and it resists prompt injection hidden in emails.**
+[![CI](https://github.com/daniel-omari/JobTrail/actions/workflows/ci.yml/badge.svg)](https://github.com/daniel-omari/JobTrail/actions/workflows/ci.yml)
 
-> Built solo for [Build With AI: Basics](https://learn-ai-basics.devpost.com/) (Devpost Learn), using the Devpost Learn skill pack's plan-first workflow. The planning documents are in [`devpost/`](devpost/): [`scope.md`](devpost/scope.md), [`prd.md`](devpost/prd.md), [`spec.md`](devpost/spec.md) and the build [`checklist.md`](devpost/checklist.md).
+A job application tracker that runs entirely on your own computer. It reads only your
+hiring emails, logs each application for you, and writes up your week of job searching
+for the Universal Credit journal. It shows you exactly which emails it opened and what it
+kept, and it is built to resist prompt injection hidden inside emails.
+
+I built it while job hunting myself, because I was sending dozens of applications and
+rebuilding my UC journal from memory every week. It started as my entry for the
+[Build With AI: Basics](https://learn-ai-basics.devpost.com/) hackathon. I didn't submit
+it in the end and kept it as a personal project. The plan it was built from is still in
+[`devpost/`](devpost/) ([scope](devpost/scope.md), [PRD](devpost/prd.md),
+[spec](devpost/spec.md), [build checklist](devpost/checklist.md)).
+
+**Status:** a working prototype on a synthetic inbox of 40 fictional emails. It does not
+connect to a real mailbox yet (see [Limitations](#limitations)).
+
+**Jump to:** [What it does](#what-it-does) · [How it works](#how-it-works) ·
+[Privacy claims and evidence](#privacy-claims-and-the-evidence-for-each) ·
+[Prompt-injection defence](#the-prompt-injection-defence) · [Benchmark](#benchmark) ·
+[Run it](#run-it) · [Limitations](#limitations)
 
 ## The problem
 
@@ -125,7 +143,7 @@ Without Ollama, JobTrail runs in **rules-only mode** and shows a banner saying s
 
 **Demo mode:** `python -m jobtrail --demo` uses a separate data folder (`backend/data-demo`, wiped on each start), so your normal data is untouched. It also shows the demo-only controls: the defences on/off toggle and "Reset scan data". In normal mode those controls don't exist, and the API refuses to turn defences off.
 
-**Tests:** `pytest` runs the whole suite with a deliberately gullible stub model, with no network or GPU needed. With Ollama running: `pytest -m ollama` runs the defence demo against the real model.
+**Tests:** `ruff check .` lints the backend (including security rules), and `pytest` runs the whole suite with a deliberately gullible stub model, with no network or GPU needed. With Ollama running: `pytest -m ollama` runs the defence demo against the real model.
 
 ## Project layout
 
@@ -142,9 +160,10 @@ backend/tests/                the evidence
 backend/scripts/              benchmark, model probe, fixture generator
 frontend/src/                 React + TypeScript pages and components
 devpost/                      scope, PRD, spec and build checklist (the plan this was built from)
+.github/workflows/ci.yml      lint, tests, benchmark and dependency audits on every push
 ```
 
-## Limitations (honest)
+## Limitations
 
 - **Synthetic inbox only.** There is no real email connection yet. The `InboxSource` interface is shaped like Gmail's (labels, message IDs) so a read-only Gmail adapter can plug in. Gmail's `gmail.readonly` scope is a Google *restricted* scope, so a public release would need Google's verification and a security assessment.
 - **Rules and fixtures are ours** (see the benchmark note). Unusual real-world formats will need more rules or will go to Review.
