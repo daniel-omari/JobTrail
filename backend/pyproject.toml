@@ -11,7 +11,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "ruff>=0.8"]
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -19,6 +19,21 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 include = ["jobtrail*"]
+
+[tool.ruff]
+line-length = 140
+
+[tool.ruff.lint]
+# E/F/W: errors and style, B: likely bugs, S: security checks (the Bandit rules)
+select = ["E", "F", "W", "B", "S"]
+ignore = [
+    "E501",  # long lines are allowed (fixtures and messages read better unwrapped)
+    "B008",  # Depends(...) in argument defaults is how FastAPI injects dependencies
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]                           # asserts are the point of a test
+"scripts/generate_fixtures.py" = ["E701", "E402"]  # a flat data script, kept compact
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -16,15 +16,16 @@ MIN_KEEP_DAYS = 7
 def _redact_and_delete(conn: sqlite3.Connection, app_ids: list[int]) -> int:
     if not app_ids:
         return 0
+    # Only "?" placeholders are built into the SQL below; every value is bound, never interpolated.
     marks = ",".join("?" * len(app_ids))
     hashes = [r[0] for r in conn.execute(
-        f"SELECT message_hash FROM events WHERE application_id IN ({marks}) AND message_hash IS NOT NULL", app_ids)]
+        f"SELECT message_hash FROM events WHERE application_id IN ({marks}) AND message_hash IS NOT NULL", app_ids)]  # noqa: S608
     if hashes:
         hmarks = ",".join("?" * len(hashes))
         conn.execute(
-            f"UPDATE ledger SET sender=NULL, subject=NULL, stored_summary='record cleared by you', redacted=1 "
+            f"UPDATE ledger SET sender=NULL, subject=NULL, stored_summary='record cleared by you', redacted=1 "  # noqa: S608
             f"WHERE message_hash IN ({hmarks})", hashes)
-    conn.execute(f"DELETE FROM applications WHERE id IN ({marks})", app_ids)  # events cascade
+    conn.execute(f"DELETE FROM applications WHERE id IN ({marks})", app_ids)  # noqa: S608 - events cascade
     conn.commit()
     return len(app_ids)
 

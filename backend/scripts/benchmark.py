@@ -48,7 +48,7 @@ def main() -> int:
             if not llm.available():
                 print(f"Model {args.model} not available in Ollama.")
                 return 1
-        summary = run_scan(conn, inbox, llm)
+        run_scan(conn, inbox, llm)
 
         by_hash = {message_hash(i): i for i in meta}
         stored = {by_hash[e["message_hash"]]: e["stored_summary"] for e in repo.ledger_list(conn)}

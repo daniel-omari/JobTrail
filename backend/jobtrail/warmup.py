@@ -17,7 +17,7 @@ def warm_up_in_background(base_url: str, model: str) -> threading.Thread:
                 h = Header(id="warmup", sender="warmup@localhost", display_name="", subject="warm-up", date=date.today())
                 try:
                     llm.extract("warm-up", h)
-                except Exception:  # noqa: BLE001 - a warm-up must never crash the app
+                except Exception:  # noqa: BLE001, S110 - a warm-up must never crash the app
                     pass
         finally:
             llm.close()
