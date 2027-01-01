@@ -1,4 +1,5 @@
-"""Scan orchestrator: headers first, bodies only through the Gate, raw text never stored."""
+"""Scan orchestrator: headers first, bodies only through the Gate, email text never stored
+(except the short excerpt that explains a quarantined email)."""
 from __future__ import annotations
 
 import sqlite3
@@ -11,7 +12,7 @@ from ..sources.base import Body, Header, InboxSource
 from . import rules
 from .crosscheck import crosscheck
 from .detector import detect
-from .extract_llm import LlmError, OllamaExtractor
+from .extract_llm import LlmError, LlmUnavailable, OllamaExtractor
 from .extract_rules import extract_fields, to_extraction
 from .gate import Gate
 from .html_text import raw_text, split_text
@@ -75,16 +76,14 @@ def process_opened(
     if flags:
         return _quarantine(conn, header, ledger_id, flags, prefill, summary)
 
-    if llm is None:
-        ex = to_extraction(prefill)
-        if ex is None:
-            repo.ledger_set_stored(conn, ledger_id, "nothing stored (details could not be read)")
-            return "unreadable"
-        return _store(conn, header, ex, ledger_id, summary)
-
     # Layer 2: strict-format extraction from VISIBLE text only, with a hardened prompt.
+    ai: Extraction | None = None
     try:
-        ex = llm.extract(visible, header)
+        if llm is not None and not summary.ai_lost:
+            ai = llm.extract(visible, header)
+    except LlmUnavailable as e:
+        get_logger().warning("scan.ai_lost %s", e)
+        summary.ai_lost = True
     except LlmError as e:
         flag = {
             "code": "ai_invalid_output",
@@ -95,11 +94,18 @@ def process_opened(
         }
         return _quarantine(conn, header, ledger_id, [flag], prefill, summary)
 
+    if ai is None:  # no local AI, or it has stopped: the rules' own reading
+        ex = to_extraction(prefill)
+        if ex is None:
+            repo.ledger_set_stored(conn, ledger_id, "nothing stored (details could not be read)")
+            return "unreadable"
+        return _store(conn, header, ex, ledger_id, summary)
+
     # Layer 3: cross-check the AI against the rules' independent reading of the email.
-    flags = crosscheck(ex, status_evidence(visible, header.subject), header, visible)
+    flags = crosscheck(ai, status_evidence(visible, header.subject), header, visible)
     if flags:
         return _quarantine(conn, header, ledger_id, flags, prefill, summary)
-    return _store(conn, header, ex, ledger_id, summary)
+    return _store(conn, header, ai, ledger_id, summary)
 
 
 def open_and_process(

@@ -3,6 +3,8 @@ import csv
 import io
 from datetime import date, timedelta
 
+from jobtrail import export, repo
+from jobtrail.models import Extraction
 from tests.conftest import all_canaries
 
 
@@ -44,3 +46,24 @@ def test_csv_neutralises_formula_injection(client):
 def test_empty_period(client):
     out = client.get("/api/export").json()
     assert out["count"] == 0 and "No job-search activity" in out["text"]
+
+
+def test_repeat_emails_about_one_application_count_once(client, conn):
+    today = date.today()
+
+    def event(status, days_ago):
+        ex = Extraction(company="Acme", role="Dev", status=status)
+        repo.record_event(conn, ex, today - timedelta(days=days_ago), "manual", "Online", None)
+
+    event("Applied", 9)                     # before the period
+    for status, days_ago in [("Applied", 6), ("Interview", 5), ("Interview", 4), ("Rejected", 3), ("Closed", 2), ("Applied", 1)]:
+        event(status, days_ago)
+    conn.commit()
+    got = [(r["Date"], r["Activity"]) for r in export.rows(conn, today - timedelta(days=6), today)]
+    assert got == [(str(today - timedelta(days=d)), a) for d, a in [
+        (5, "Invited to interview"), (4, "Invited to interview"), (3, "Application unsuccessful"), (1, "Applied")]]
+
+
+def test_csv_leaves_empty_cells_alone(client):
+    client.post("/api/applications", json={"company": "Acme", "role": "Dev", "how_applied": ""})
+    assert "Acme,Dev,,Applied" in client.get("/api/export?format=csv").text

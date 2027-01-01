@@ -61,7 +61,7 @@ Browser (React) ──/api──▶ FastAPI on 127.0.0.1 ──▶ Scan
 
 - **The rules decide what is read.** The AI never makes that decision. It only fills three fields for one email at a time, its answer must match a fixed JSON schema, and it has no tools.
 - **The Gate** writes the ledger entry *before* returning an email body, and it is the only code that asks the inbox source for a body. That's by design and checked by a test (bodies read = ledger rows), not enforced by the language: Python can't stop another module calling a "private" method, so the test is what holds it.
-- **Raw email text is never stored.** Skipped emails are only counted.
+- **Full email text is never stored.** A quarantined email keeps only the short excerpt that shows why it was stopped (up to about 160 characters), until you release or discard it. Skipped emails are only counted.
 - **Protected local API.** "Only on 127.0.0.1" isn't enough on its own: any website open in your browser can send requests to `127.0.0.1`. JobTrail answers only its own `Host` names, which blocks DNS rebinding. It also requires a custom `X-JobTrail` header on every request that changes data, which blocks cross-site request forgery, because other sites can't add custom headers without a CORS permission JobTrail never grants.
 - **One process, one origin.** FastAPI serves the built React app and binds to `127.0.0.1`. A `Content-Security-Policy` header (`connect-src 'self'`) makes the browser refuse to contact any other site. Fonts are bundled locally, there are no CDNs, and the API docs page is disabled because it loads from a CDN.
 
@@ -89,7 +89,7 @@ Emails are untrusted input to an AI. The demo attack is a genuine-looking **reje
 
 Three layers, because one wasn't enough:
 
-1. **Visible text only, with hidden elements stripped**, and a **detector** for instruction-like text, hidden instructions, zero-width characters, attempts to change other records, and encoded blobs.
+1. **Visible text only, with hidden elements stripped**, and a **detector** for instruction-like text, hidden instructions, invisible characters used to hide text, attempts to change other records, and encoded blobs.
 2. **Strict extraction:** a hardened prompt that treats the email as data, a JSON schema enforced by Ollama, and Pydantic validation (three fields, a fixed status list, no extra keys).
 3. **Cross-check:** if the AI's status disagrees with what the email's own wording says, or it names a company that isn't in the email, the result isn't trusted.
 
@@ -139,7 +139,7 @@ ollama pull qwen2.5:7b
 python -m jobtrail
 ```
 
-Without Ollama, JobTrail runs in **rules-only mode** and shows a banner saying so. At startup it warms the model up in the background, so the first scan doesn't wait for the model to load.
+Without Ollama, JobTrail runs in **rules-only mode** and shows a banner saying so. If Ollama stops in the middle of a scan, the rules finish the job and the scan summary says so. At startup it warms the model up in the background, so the first scan doesn't wait for the model to load.
 
 **Demo mode:** `python -m jobtrail --demo` uses a separate data folder (`backend/data-demo`, wiped on each start), so your normal data is untouched. It also shows the demo-only controls: the defences on/off toggle and "Reset scan data". In normal mode those controls don't exist, and the API refuses to turn defences off.
 

@@ -106,7 +106,7 @@ def classify(header: Header, ctx: RuleContext) -> Decision:
 # Priority order matters: a rejection that opens with "Thank you for applying" is still a rejection.
 _STATUS_PATTERNS: list[tuple[Status, re.Pattern]] = [
     (Status.REJECTED, re.compile(
-        r"\bunfortunately\b|decided not to proceed|not (?:be )?(?:moving|move|proceed|progress)(?:ing)? forward|"
+        r"\bunfortunately\b|decided not to proceed|not (?:been )?(?:successful|selected|shortlisted)|not (?:be )?(?:moving|move|proceed|progress)(?:ing)? forward|"
         r"\bunsuccessful\b|move forward with other candidates|regret to inform", re.I)),
     (Status.CLOSED, re.compile(
         r"has (?:now )?been filled|vacancy is (?:now )?closed|no longer accepting|position (?:is|has been) (?:closed|withdrawn)", re.I)),
@@ -119,7 +119,21 @@ _STATUS_PATTERNS: list[tuple[Status, re.Pattern]] = [
 ]
 
 
+# Standard small print that mentions an outcome without announcing one: "unfortunately we cannot give everyone
+# individual feedback", "if you are successful, we will invite you to interview". Removed before the patterns
+# above run. The (?!...) parts stop it from swallowing a sentence that also contains a real decision.
+_SMALL_PRINT = re.compile(
+    r"\bunfortunately\b(?:(?!success|proceed|progress|select|shortlist|forward|other candidates|reject)[^.!?]){0,100}?"
+    r"\b(?:cannot|can['’]?t|can not|unable|not able|not (?:always )?(?:be )?possible)\b"
+    r"(?:(?!offer|role|position|proceed|progress|forward)[^.!?]){0,60}?\b(?:feedback|respond|reply|contact)\b"
+    r"|\bif (?:you|your (?:application|profile|cv|skills|experience))\b(?:(?!question|feedback|\bwhy\b|would like)[^.!?]){0,120}?"
+    r"\b(?:successful|unsuccessful|shortlisted|selected|suitable|match(?:es)?)\b[^.!?]*",
+    re.I,
+)
+
+
 def status_evidence(visible_text: str, subject: str = "") -> Status | None:
+    visible_text = _SMALL_PRINT.sub(" ", visible_text)
     for status, pattern in _STATUS_PATTERNS:
         if pattern.search(visible_text):
             return status

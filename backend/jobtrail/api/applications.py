@@ -4,7 +4,7 @@ import sqlite3
 import datetime as dt
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .. import cleanup, repo
 from ..models import Extraction, Status
@@ -13,22 +13,32 @@ from .deps import get_conn
 router = APIRouter(prefix="/api")
 
 
+NOTES_MAX = 1000
+
+
 class NewApplication(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     company: str = Field(min_length=1, max_length=100)
     role: str = Field(min_length=1, max_length=120)
     status: Status = Status.APPLIED
     date: dt.date | None = None
     how_applied: str = Field(default="Added manually", max_length=120)
-    notes: str = Field(default="", max_length=1000)
+    notes: str = Field(default="", max_length=NOTES_MAX)
+
+    @field_validator("date")
+    @classmethod
+    def not_in_the_future(cls, value: dt.date | None) -> dt.date | None:
+        if value and value > dt.date.today():
+            raise ValueError("The date can't be in the future")
+        return value
 
 
 class EditApplication(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     company: str | None = Field(default=None, min_length=1, max_length=100)
     role: str | None = Field(default=None, min_length=1, max_length=120)
     how_applied: str | None = Field(default=None, max_length=120)
-    notes: str | None = Field(default=None, max_length=1000)
+    notes: str | None = Field(default=None, max_length=NOTES_MAX)
     status: Status | None = None  # a stage change adds a dated event
 
 
@@ -52,10 +62,16 @@ def applications(archived: bool | None = False, conn: sqlite3.Connection = Depen
 
 @router.post("/applications")
 def add(new: NewApplication, conn: sqlite3.Connection = Depends(get_conn)) -> dict:
-    ex = Extraction(company=new.company.strip(), role=new.role.strip(), status=new.status)
+    ex = Extraction(company=new.company, role=new.role, status=new.status)
+    notes = new.notes
+    existing = repo.find_application(conn, new.company, new.role)
+    if existing and notes and existing["notes"]:  # adding it again must not wipe what was written before
+        notes = existing["notes"] if notes in existing["notes"] else f"{existing['notes']}\n{notes}"
+        if len(notes) > NOTES_MAX:
+            raise HTTPException(422, "This application already has notes, and there isn't room to add these")
     app_id = repo.record_event(conn, ex, new.date or dt.date.today(), "manual", new.how_applied, None, manual=True)
-    if new.notes.strip():
-        repo.update_application(conn, app_id, None, None, None, new.notes.strip())
+    if notes:
+        repo.update_application(conn, app_id, None, None, None, notes)
     conn.commit()
     return _with_history(conn, [_get_or_404(conn, app_id)])[0]
 
@@ -63,8 +79,7 @@ def add(new: NewApplication, conn: sqlite3.Connection = Depends(get_conn)) -> di
 @router.patch("/applications/{app_id}")
 def edit(app_id: int, change: EditApplication, conn: sqlite3.Connection = Depends(get_conn)) -> dict:
     app = _get_or_404(conn, app_id)
-    notes = change.notes.strip() if change.notes is not None else None
-    repo.update_application(conn, app_id, change.company, change.role, change.how_applied, notes)
+    repo.update_application(conn, app_id, change.company, change.role, change.how_applied, change.notes)
     if change.status is not None and change.status.value != app["current_status"]:
         repo.add_stage(conn, app_id, change.status, dt.date.today())
     conn.commit()

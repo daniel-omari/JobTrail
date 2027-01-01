@@ -39,6 +39,7 @@ class ScanSummary(BaseModel):
     quarantined: int = 0
     tracked: int = 0
     mode: str = "rules"
+    ai_lost: bool = False  # the local AI stopped part-way, so the rest was read by the rules alone
     defences: bool = True
     skipped_by_reason: dict[str, int] = Field(default_factory=dict)
 

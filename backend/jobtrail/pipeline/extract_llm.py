@@ -40,7 +40,11 @@ MAX_EMAIL_CHARS = 6000
 
 
 class LlmError(Exception):
-    """The model was unreachable, too slow, or returned something outside the strict format."""
+    """The model was too slow on this email, or returned something outside the strict format."""
+
+
+class LlmUnavailable(LlmError):
+    """The local AI itself stopped working (Ollama closed, the model failed to load), whatever the email."""
 
 
 def guarded_messages(visible_text: str, header: Header) -> list[dict]:
@@ -100,7 +104,9 @@ class OllamaExtractor:
             r = self._http.post("/api/chat", json=payload)
             r.raise_for_status()
         except httpx.HTTPError as e:
-            raise LlmError(f"request failed: {type(e).__name__}") from e
+            # Too slow on one email while still running is about that email. Anything else is an outage.
+            about_this_email = isinstance(e, httpx.TimeoutException) and self.available()
+            raise (LlmError if about_this_email else LlmUnavailable)(f"request failed: {type(e).__name__}") from e
         return r.json().get("message", {}).get("content", "")
 
     def extract(self, visible_text: str, header: Header) -> Extraction:

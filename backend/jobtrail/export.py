@@ -7,6 +7,8 @@ import io
 import sqlite3
 from datetime import date, timedelta
 
+from .models import ENDED, Status
+
 ACTIVITY = {
     "Applied": "Applied",
     "Assessment": "Invited to an assessment",
@@ -32,15 +34,33 @@ def default_range(today: date | None = None) -> tuple[date, date]:
 
 
 def rows(conn: sqlite3.Connection, start: date, end: date) -> list[dict]:
+    """One row per thing that happened. Several emails often confirm the same application ("application
+    sent", "we received it"), or repeat a rejection, and each of those counts once. Applying again after
+    an application has ended is a new one."""
     q = conn.execute(
-        "SELECT e.event_date, e.status, a.company, a.role, a.how_applied FROM events e "
-        "JOIN applications a ON a.id = e.application_id WHERE e.event_date BETWEEN ? AND ? "
-        "ORDER BY e.event_date, a.company", (start.isoformat(), end.isoformat()))
-    return [
-        {"Date": r["event_date"], "Employer": r["company"], "Role": r["role"], "How applied": r["how_applied"],
-         "Activity": ACTIVITY[r["status"]], "Outcome": OUTCOME[r["status"]]}
-        for r in q
-    ]
+        "SELECT e.application_id, e.event_date, e.status, a.company, a.role, a.how_applied FROM events e "
+        "JOIN applications a ON a.id = e.application_id WHERE e.event_date <= ? "
+        "ORDER BY e.event_date, a.company, e.id", (end.isoformat(),))
+    applied: set[int] = set()
+    ended: set[int] = set()
+    out = []
+    for r in q:
+        app, status = r["application_id"], Status(r["status"])
+        if status in ENDED:
+            if app in ended:
+                continue
+            ended.add(app)
+            applied.discard(app)
+        else:
+            ended.discard(app)
+            if status is Status.APPLIED:
+                if app in applied:
+                    continue
+                applied.add(app)
+        if r["event_date"] >= start.isoformat():
+            out.append({"Date": r["event_date"], "Employer": r["company"], "Role": r["role"], "How applied": r["how_applied"],
+                        "Activity": ACTIVITY[r["status"]], "Outcome": OUTCOME[r["status"]]})
+    return out
 
 
 def _d(iso: str) -> str:
@@ -68,5 +88,5 @@ def csv_text(conn: sqlite3.Connection, start: date, end: date) -> str:
     w.writeheader()
     for r in rows(conn, start, end):
         # Neutralise spreadsheet formula injection from email-derived text.
-        w.writerow({k: ("'" + v if isinstance(v, str) and v[:1] in "=+-@" else v) for k, v in r.items()})
+        w.writerow({k: ("'" + v if isinstance(v, str) and v.startswith(("=", "+", "-", "@", "\t", "\r")) else v) for k, v in r.items()})
     return buf.getvalue()

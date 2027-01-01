@@ -294,6 +294,10 @@ def update_application(conn: sqlite3.Connection, app_id: int, company: str | Non
 
 
 def add_stage(conn: sqlite3.Connection, app_id: int, status: Status, on: date) -> None:
+    """Record a new stage. It can't be dated before the latest one, or it wouldn't become the current stage."""
+    latest = conn.execute("SELECT MAX(event_date) FROM events WHERE application_id=?", (app_id,)).fetchone()[0]
+    if latest:
+        on = max(on, date.fromisoformat(latest))
     conn.execute("INSERT INTO events(application_id, status, event_date, message_hash) VALUES(?,?,?,NULL)",
                  (app_id, status.value, on.isoformat()))
     _refresh_current_status(conn, app_id)

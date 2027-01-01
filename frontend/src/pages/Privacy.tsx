@@ -51,7 +51,7 @@ export function Privacy() {
           <h2>Access ledger</h2>
           <p className="muted small">
             {data.entries.length} email{data.entries.length === 1 ? "" : "s"} opened · {data.skipped_unopened_total} skipped unopened across all scans.
-            Raw email text is never stored.
+            Full email text is never stored: a quarantined email keeps only the short excerpt shown with it.
           </p>
           {data.entries.length === 0 ? (
             <EmptyState title="Nothing opened yet"><p>Run a scan and each opened email will be listed here.</p></EmptyState>
