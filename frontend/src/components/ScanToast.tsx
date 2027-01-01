@@ -11,6 +11,7 @@ export function ScanToast() {
       <div>
         Checked {s.checked} · opened {s.opened} · skipped {s.skipped} unopened · {s.review} waiting for review · {s.quarantined} quarantined
       </div>
+      {s.ai_lost && <div>The local AI stopped responding part-way, so the rest was read by the rules alone.</div>}
     </div>
   );
 }

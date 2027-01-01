@@ -12,7 +12,10 @@ const RULE_LABEL: Record<string, string> = {
   trusted_sender: "sender you approved",
   approved_by_you: "you approved it in Review",
 };
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => { // the local date: toISOString() alone is UTC, which is yesterday just after midnight in summer
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};
 
 interface FormValues { company: string; role: string; status: Status; date: string; how_applied: string; notes: string }
 

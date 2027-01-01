@@ -5,7 +5,7 @@ export type Status = "Applied" | "Assessment" | "Interview" | "Offer" | "Rejecte
 export interface ScanSummary {
   checked: number; opened: number; skipped: number; already_seen: number;
   review: number; quarantined: number; tracked: number;
-  mode: string; defences: boolean; skipped_by_reason: Record<string, number>;
+  mode: string; ai_lost: boolean; defences: boolean; skipped_by_reason: Record<string, number>;
 }
 
 export interface Application {
@@ -23,7 +23,7 @@ export interface LedgerEntry {
 export interface LedgerResponse {
   entries: LedgerEntry[];
   skipped_unopened_total: number;
-  last_scan: (Omit<ScanSummary, "skipped_by_reason" | "already_seen" | "tracked"> & { ran_at: string }) | null;
+  last_scan: (Omit<ScanSummary, "skipped_by_reason" | "ai_lost" | "already_seen" | "tracked"> & { ran_at: string }) | null;
 }
 
 export interface AppStatus {

@@ -62,7 +62,7 @@ export function HeldData() {
       <Group title="Settings" count="—">
         <pre className="small">{JSON.stringify(d.settings, null, 2)}</pre>
       </Group>
-      <p className="small muted" style={{ marginTop: 12 }}>Raw email text is never stored. Emails that were skipped are only counted, never listed.</p>
+      <p className="small muted" style={{ marginTop: 12 }}>Full email text is never stored: a quarantined email keeps only the short excerpt shown with it. Emails that were skipped are only counted, never listed.</p>
     </div>
   );
 }
